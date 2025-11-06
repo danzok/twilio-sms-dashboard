@@ -1,116 +1,150 @@
-# Security Guidelines for codeguide-starter
+# Security Guideline Document
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
+# Security Guidelines for Twilio SMS Dashboard
 
----
-
-## 1. Security by Design
-
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
+This document provides security-by-design recommendations tailored to the `danzok/twilio-sms-dashboard` project. It maps core security principles to the specific technologies, features, and workflows in your application.
 
 ---
 
-## 2. Authentication & Access Control
+## 1. Authentication & Access Control
 
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
+### 1.1 Passwordless, Email-Only Login
+- **Approved Users Table**: Maintain an `approved_users` table in PostgreSQL with a unique, indexed email field. Only emails in this table can initiate the login flow.  
+- **Magic Link / JWT Generation**:
+  - Generate cryptographically secure, single-use tokens (e.g., JWT signed with a strong secret, RS256 or HS256).  
+  - Include a short expiration time (e.g., 10–15 minutes) and record token issuance in the database to prevent reuse.  
+- **Email Delivery**:
+  - Use a vetted email provider (e.g., SendGrid, Amazon SES) with TLS enforcement.  
+  - Avoid exposing internal URLs in the email. Use a link with a one-time token parameter.  
+- **Session Management**:
+  - After token verification, establish a server-side session (e.g., HTTP-only, Secure cookies with `SameSite=Strict`).  
+  - Enforce idle timeouts (e.g., 30 minutes) and absolute timeouts (e.g., 8 hours).  
+  - Provide explicit logout to invalidate the session on the server and client.
 
-### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
-
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
-
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
-
----
-
-## 3. Input Handling & Processing
-
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
-
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
-
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
+### 1.2 Role-Based Access Control (RBAC)
+- **Define Roles**: e.g., `super-admin`, `admin`.  
+- **Enforce Server-Side Checks**: Annotate API routes and server components with role checks. Reject unauthorized access with `403 Forbidden`.  
+- **Least Privilege**: Only `super-admin` can manage `approved_users`. Other actions (upload customers, send campaigns) require `admin`.
 
 ---
 
-## 4. Data Protection & Privacy
+## 2. Input Handling & Processing
 
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
+### 2.1 CSV/Excel Uploads (Customer Data)
+- **File Validation**:
+  - Accept only CSV or Excel MIME types. Reject large files (e.g., > 10 MB).  
+  - Scan for BOMs, control characters, and malformed rows.  
+- **Parsing & Sanitization**:
+  - Use a library like PapaParse in a sandboxed server function.  
+  - Validate each record:
+    - **Phone Number**: E.164 format regex check.  
+    - **State**: Against an allow-list of U.S. state codes.  
+    - **Tags**: Alphanumeric, length limits.  
+  - Reject or quarantine invalid rows, returning a CSV of errors.  
+- **Database Insertion**:
+  - Use parameterized Drizzle ORM queries.  
+  - Enforce unique constraint on phone number to prevent duplicates.  
+  - Wrap batch inserts in transactions; roll back on fatal errors.
 
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
-
----
-
-## 5. API & Service Security
-
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
-
----
-
-## 6. Web Application Security Hygiene
-
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
-
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
-  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY`
-  - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
-
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
-
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
+### 2.2 Campaign Form Inputs
+- **Message Body**:
+  - Enforce maximum length (e.g., 160–1600 characters depending on segmenting).  
+  - Sanitize against control sequences that could break logs.  
+- **State Selection**:
+  - Populate dropdown via server-side enumeration of `customers.state`.  
+  - Validate incoming state codes against known list.
 
 ---
 
-## 7. Infrastructure & Configuration Management
+## 3. Data Protection & Privacy
 
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
+### 3.1 Encryption & Secrets
+- **In Transit**: Enforce HTTPS (TLS 1.2+) for all Next.js routes and WebSocket connections.  
+- **At Rest**:
+  - Rely on PostgreSQL encryption-at-rest features on the production database host.  
+  - Do not log PII (phone numbers, emails) in plaintext.  
+- **Secrets Management**:
+  - Store Twilio credentials, JWT secrets, and database URL in a secrets manager (e.g., AWS Secrets Manager) or environment variables injected at runtime.  
+  - Avoid `.env` files in source control. Use a CI/CD secrets vault integration.
+
+### 3.2 Logging & Monitoring
+- **Audit Logs**:
+  - Record admin actions: user approvals, CSV uploads, campaigns sent.  
+  - Include timestamp, admin ID, and summary of action (e.g., number of recipients).  
+- **Error Handling**:
+  - Mask internal error details in API responses, returning generic error codes (`400 Bad Request`, `500 Internal Server Error`).  
+  - Log stack traces and sensitive details to a secured log store with restricted access.
 
 ---
 
-## 8. Dependency Management
+## 4. API & Service Security
 
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
+### 4.1 Next.js API Routes
+- **Method Enforcement**: Use explicit HTTP methods (`POST` for uploads and send actions, `GET` for lists).  
+- **Rate Limiting**:
+  - Apply per-admin rate limits on `/api/twilio/send-sms` (e.g., 1 request per second) to prevent accidental bulk spamming and DOS.  
+- **CORS**:
+  - Restrict `Access-Control-Allow-Origin` to your dashboard domain.  
+  - Allow only required headers and methods.
+
+### 4.2 Twilio Integration
+- **Credentials**: Use scoped API keys with the least privilege (e.g., messaging service only).  
+- **Request Signing**: If you implement webhooks (e.g., SMS status callbacks), validate Twilio signature header to ensure authenticity.  
+- **Error Handling**: Parse Twilio errors (rate limit, invalid numbers) and surface sanitized messages to the admin UI.
 
 ---
 
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+## 5. Web Application Security Hygiene
+
+### 5.1 CSRF Protection
+- Use NextAuth’s built-in CSRF tokens (or custom synchronizer tokens) for all POST endpoints.  
+- Reject requests missing valid CSRF tokens with `403`.
+
+### 5.2 Security Headers
+- **Content-Security-Policy**: Restrict sources for scripts, styles, and frames.  
+- **Strict-Transport-Security**: `max-age=63072000; includeSubDomains; preload`.  
+- **X-Content-Type-Options**: `nosniff`.  
+- **X-Frame-Options**: `DENY` to prevent clickjacking.
+
+### 5.3 Secure Cookies
+- All auth and session cookies must have `HttpOnly`, `Secure`, and `SameSite=Strict`.
+
+---
+
+## 6. Infrastructure & Configuration Management
+
+- **Docker Hardening**:
+  - Run the PostgreSQL container with a non-root user.  
+  - Mount volumes with `:ro` where possible.  
+- **Kubernetes / Orchestration** (if applicable):
+  - Use network policies to restrict pod-to-pod communication.  
+  - Enable Pod Security Standards (e.g., disallow privileged containers).
+- **Environment Segregation**:
+  - Separate development, staging, and production configurations.  
+  - Enforce stricter logging and monitoring in production.
+
+---
+
+## 7. Dependency Management
+
+- **Lockfiles**: Commit `package-lock.json` or `yarn.lock` to pin versions.  
+- **Vulnerability Scanning**:
+  - Integrate SCA tools (e.g., Dependabot, Snyk) to alert on CVEs.  
+  - Periodically review transitive dependencies (e.g., Papaparse, Twilio SDK).  
+- **Minimal Footprint**:
+  - Only install necessary client-side and server-side packages.  
+  - Remove unused shadcn/ui components and other templates.
+
+---
+
+By following these guidelines, your Twilio SMS Dashboard will maintain a strong security posture across authentication, data handling, API integrations, and infrastructure. Always perform regular security reviews, update dependencies, and conduct penetration testing on critical paths (e.g., login, SMS sending).
+
+---
+**Document Details**
+- **Project ID**: a56ebea0-b0ca-4e92-b591-7f735204877f
+- **Document ID**: 88e07b40-489a-4667-9636-d995731938b5
+- **Type**: custom
+- **Custom Type**: security_guideline_document
+- **Status**: completed
+- **Generated On**: 2025-11-06T07:54:11.705Z
+- **Last Updated**: N/A
