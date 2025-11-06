@@ -1,18 +1,25 @@
-import { ChartAreaInteractive } from "@//components/chart-area-interactive"
-import { DataTable } from "@//components/data-table"
-import { SectionCards } from "@//components/section-cards"
-import data from "@/app/dashboard/data.json"
+"use client";
 
-export default function Page() {
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "@/lib/auth-client";
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const { data: session } = useSession();
+
+  useEffect(() => {
+    if (session) {
+      router.replace("/dashboard/customers");
+    }
+  }, [session, router]);
+
   return (
-    <div className="@container/main flex flex-1 flex-col gap-2">
-      <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-        <SectionCards />
-        <div className="px-4 lg:px-6">
-          <ChartAreaInteractive />
-        </div>
-        <DataTable data={data} />
+    <div className="flex items-center justify-center h-64">
+      <div className="text-center">
+        <h2 className="text-lg font-semibold">Loading Dashboard...</h2>
+        <p className="text-muted-foreground">Redirecting to customer data</p>
       </div>
     </div>
-  )
+  );
 }
