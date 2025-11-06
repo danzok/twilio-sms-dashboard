@@ -1,90 +1,155 @@
 # Tech Stack Document
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+# Tech Stack Document for Twilio SMS Dashboard
+
+This document explains the technology choices behind the Twilio SMS Dashboard in clear, everyday language. It shows how each part works and why it was chosen, so anyone can understand how the app is built and maintained.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+
+These are the tools used to build the parts of the app you see and interact with in your web browser:
 
 - **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+  • A popular framework that sits on top of React. It helps organize pages, load data efficiently on the server, and improve overall performance.  
+  • Provides built-in support for creating secure API routes alongside your user interface.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+- **React**
+  • The core library for building user interfaces. It breaks the UI into small, reusable pieces called components.
+
+- **TypeScript**
+  • An extension of JavaScript that adds “types” (simple labels for your data).  
+  • Helps catch errors early, so you have fewer bugs and more confidence when making changes.
+
+- **Tailwind CSS v4**
+  • A styling tool that uses simple class names to apply consistent, modern-looking designs.  
+  • Offers full control over colors, spacing, and layout without writing custom CSS from scratch.
+
+- **shadcn/ui**
+  • A library of ready-made, styled components (buttons, forms, tables, etc.) built on top of Tailwind.  
+  • Speeds up development and ensures a polished, cohesive look and feel.
+
+- **Common UI Patterns**
+  • **Data Tables** for listing customers and campaign logs with sorting, searching, and pagination.  
+  • **Forms and Inputs** for uploading customer lists, creating campaigns, and managing admin users.  
+  • **Sidebar Navigation** for switching between Customer Data, SMS Campaigns, and Admin Controls.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
 
-- **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+These components power the behind-the-scenes functionality, handling data storage, business logic, and integrations:
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+- **Node.js & Next.js API Routes**
+  • Next.js includes server-side routes that let you write backend code alongside your pages.  
+  • No separate server framework is needed—everything runs in a unified environment.
+
+- **Better Auth (Customized)**
+  • A prebuilt authentication library that provides user sessions and secure login flows.  
+  • We’ve extended it to support passwordless, email-only login with admin approval.  
+  • Users submit their email, the system checks against an `approved_users` list, and then sends a magic link or token.
+
+- **Database: PostgreSQL**
+  • A reliable, open-source database used to store users, customers, and campaign logs.  
+  • Known for strong data integrity and the ability to handle large datasets smoothly.
+
+- **Drizzle ORM**
+  • A lightweight tool that maps database tables to TypeScript code.  
+  • Ensures queries are type-safe, meaning your code and database always agree on the shape of your data.
+
+- **Parsing Library: PapaParse**
+  • Used in the file-upload endpoint to read CSV or Excel files of customer data.  
+  • Validates phone numbers, states, and tags before saving them to the database.
+
+- **Email & Token Tools**
+  • **Nodemailer** for sending authentication emails (magic links).  
+  • **jsonwebtoken** for creating secure, time-limited tokens when needed.
+
+- **Twilio Node.js SDK**
+  • Official library to talk to Twilio’s SMS API.  
+  • Handles sending messages, checking delivery status, and logging results automatically.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
 
-- **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+These choices make it easy to develop, deploy, and maintain the application:
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+- **Docker**
+  • Uses containers to spin up a local PostgreSQL database quickly.  
+  • Ensures everyone on the team has the same development environment without manual setup.
+
+- **Version Control: Git & GitHub**
+  • Tracks all code changes over time, making it easy to review history, branch off for new features, and collaborate.  
+  • GitHub can host the code, run automated checks, and manage pull requests.
+
+- **CI/CD (Optional)**
+  • Tools like GitHub Actions can run tests, lint checks, and database migrations automatically on each code push.  
+  • Ensures new code is tested and validated before going live.
+
+- **Environment Variables**
+  • Keeps secrets (database URLs, Twilio keys, email credentials) out of the code.  
+  • Each environment—local, staging, production—can have its own configuration safely.
+
+- **Linting & Formatting**
+  • **ESLint** to enforce consistent code style and catch potential bugs early.  
+  • **Prettier** to format code automatically, saving time and avoiding style debates.
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+These services and APIs extend functionality without reinventing the wheel:
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+- **Twilio SMS API**
+  • Sends text messages to customer phone numbers.  
+  • Provides delivery receipts and error reporting, which we store in the campaign logs.
+
+- **Email Service (via Nodemailer)**
+  • Sends magic-link login emails to approved users.  
+  • Can be configured with services like Gmail, SendGrid, or any SMTP provider.
+
+- **Analytics & Monitoring (Optional)**
+  • You can plug in services like Google Analytics or Sentry for usage tracking and error reporting.  
+  • Helps understand how the dashboard is used and catch issues in real time.
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+We’ve built in several measures to keep data safe and the app running smoothly:
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+- **Passwordless, Admin-Approved Login**
+  • Users can only sign in with an email that has been pre-approved by an admin.  
+  • Eliminates password-management headaches and reduces attack surface.
 
-These strategies work together to give users a fast, secure experience every time.
+- **Token-Based Sessions**
+  • Uses secure tokens or magic links with expiration times to prevent unauthorized access.  
+  • All sensitive operations (like sending SMS) happen on the server—client code never holds secrets.
+
+- **Data Validation & Sanitization**
+  • Uploaded CSV files are checked for valid phone numbers, states, and tags before inserting into the database.  
+  • Prevents malformed or malicious data from entering the system.
+
+- **Type-Safe Code (TypeScript & Drizzle)**
+  • Helps avoid common bugs by ensuring that data always matches the expected structure.  
+  • Reduces runtime errors in production.
+
+- **Server-Side Rendering & Caching**
+  • Next.js can render pages on the server, speeding up initial load times and improving SEO.  
+  • Data-fetching happens in controlled server components, reducing unnecessary client requests.
+
+- **Database Indexing**
+  • We recommend adding indexes on columns that are frequently searched (e.g., `state` in customers) to speed up queries.
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+This Twilio SMS Dashboard brings together a modern, maintainable set of tools that achieve your goals of a secure, admin-controlled SMS marketing platform:
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+- **User-Friendly Frontend**: Next.js, React, TypeScript, Tailwind CSS, and shadcn/ui give you a fast, responsive, and consistent user experience.
+- **Solid Backend**: Node.js with Next.js API routes, Better Auth, PostgreSQL, and Drizzle ORM provide a robust foundation for data management and business logic.
+- **Smooth Development & Deployment**: Docker, Git/GitHub, ESLint, and Prettier keep the team aligned and the code quality high.
+- **Powerful Integrations**: Twilio’s SMS API and Nodemailer handle messaging and authentication emails without reinventing the wheel.
+- **Built-In Security & Performance**: Passwordless login, token-based sessions, data validation, and server-side rendering ensure your app remains safe and snappy.
+
+Together, these technologies deliver a reliable, scalable, and easy-to-use dashboard for managing customer data, running SMS campaigns, and controlling admin access—all without overwhelming complexity.
+
+---
+**Document Details**
+- **Project ID**: a56ebea0-b0ca-4e92-b591-7f735204877f
+- **Document ID**: 713ac9e9-19c6-4011-9734-6f085bfb980d
+- **Type**: custom
+- **Custom Type**: tech_stack_document
+- **Status**: completed
+- **Generated On**: 2025-11-06T07:54:54.404Z
+- **Last Updated**: N/A
